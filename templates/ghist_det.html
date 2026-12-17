@@ -66,7 +66,17 @@
       <td style="padding-top: 1px; padding-bottom: 1px;">{{ row.DOC_TYPE|int }}</td>
       <td style="padding-top: 1px; padding-bottom: 1px;">{{ row.DOC_NAME }}</td>
       <td style="padding-top: 1px; padding-bottom: 1px;">{{ row.NUM }}</td>
-      <td style="padding-top: 1px; padding-bottom: 1px;">{{ row.NU }}</td>
+<td style="padding-top: 1px; padding-bottom: 1px;">
+  <span id="nu-val-{{ row.NUM }}">{{ row.NU }}</span>
+  {% if row.DOC_TYPE|int == 6 %}
+    <button type="button"
+            class="btn btn-outline-secondary"
+            style="padding: 0px 4px; font-size: 11px; line-height: 1.2; margin-left: 4px;"
+            onclick="openEditNuModal('{{ row.NUM }}', '{{ row.NU|default('', true)|replace("'", "\\'") }}')">
+      Edit <i class="bi bi-pencil" style="font-size: 10px;"></i>
+    </button>
+  {% endif %}
+</td>
       <td style="padding-top: 1px; padding-bottom: 1px;">{{ row.DATE_DOK.strftime('%d.%m.%Y') }}</td>
       <td style="padding-top: 1px; padding-bottom: 1px;">{{ row.SKLAD_ID }}</td>
       <td style="padding-top: 1px; padding-bottom: 1px;">{{ row.SKLAD_NAME }}</td>
@@ -75,10 +85,104 @@
     {% endfor %}
   </tbody>
 </table>
+<!--######### MODAL ########-->
+<div class="modal fade" id="editNuModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-sm modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header py-2">
+        <h6 class="modal-title m-0">Редагування значення</h6>
+        <button type="button" class="btn-close close" onclick="closeEditNuModal()" aria-label="Close">
+          <span aria-hidden="true">&times;</span>
+        </button>
+      </div>
+      <div class="modal-body py-2">
+        <input type="hidden" id="editNuDocNum">
+        <div class="form-group mb-0">
+          <label for="editNuInput" style="font-size: 12px;" class="mb-1">Значення (NU):</label>
+          <input type="text" id="editNuInput" class="form-control form-control-sm" autocomplete="off">
+        </div>
+      </div>
+      <div class="modal-footer py-1">
+        <button type="button" class="btn btn-sm btn-secondary" onclick="closeEditNuModal()">Скасувати</button>
+        <button type="button" class="btn btn-sm btn-primary" id="saveNuBtn" onclick="saveNuValue()">Зберегти</button>
+      </div>
+    </div>
+  </div>
+</div>
 
+<script>
+let nuModalInstance = null;
 
+function openEditNuModal(docNum, currentVal) {
+  document.getElementById('editNuDocNum').value = docNum;
+  const input = document.getElementById('editNuInput');
+  input.value = currentVal || '';
 
+  const modalEl = document.getElementById('editNuModal');
+  if (window.bootstrap && bootstrap.Modal) {
+    nuModalInstance = bootstrap.Modal.getOrCreateInstance(modalEl);
+    nuModalInstance.show();
+  } else if (window.$ && $.fn.modal) {
+    $('#editNuModal').modal('show');
+  } else {
+    modalEl.classList.add('show');
+    modalEl.style.display = 'block';
+  }
+  setTimeout(() => input.focus(), 150);
+}
 
+function closeEditNuModal() {
+  const modalEl = document.getElementById('editNuModal');
+  if (nuModalInstance) {
+    nuModalInstance.hide();
+  } else if (window.$ && $.fn.modal) {
+    $('#editNuModal').modal('hide');
+  } else {
+    modalEl.classList.remove('show');
+    modalEl.style.display = 'none';
+  }
+}
+
+async function saveNuValue() {
+  const docNum = document.getElementById('editNuDocNum').value;
+  const newVal = document.getElementById('editNuInput').value.trim();
+  const btn = document.getElementById('saveNuBtn');
+
+  btn.disabled = true;
+  try {
+    const resp = await fetch('/ghist_details_api/update_nu', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ num: docNum, nu: newVal })
+    });
+
+    if (!resp.ok) {
+      const errText = await resp.text();
+      alert(`Помилка сервера (${resp.status}):\n${errText}`);
+      return;
+    }
+
+    const data = await resp.json();
+
+    if (data.ok) {
+      const span = document.getElementById(`nu-val-${docNum}`);
+      if (span) span.textContent = newVal;
+      closeEditNuModal();
+    } else {
+      alert('Помилка збереження: ' + (data.error || resp.statusText));
+    }
+  } catch (err) {
+    alert('Помилка мережі: ' + err);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+// Збереження по Enter у полі вводу
+document.getElementById('editNuInput').addEventListener('keydown', function(e) {
+  if (e.key === 'Enter') saveNuValue();
+});
+</script>
 
 {% endblock %}
 

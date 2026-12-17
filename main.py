@@ -216,6 +216,11 @@ def ghist_details(row_id):
     return ghist_.datails(row_id)
 # @app.route("/edit/<int:row_id>")
 
+@app.route('/ghist_details_api/update_nu', methods=['POST'])
+def ghist_details_up_nu():
+    data = request.get_json(silent=True) or {}
+    return ghist_.api_update_nu_doc(data)
+
 ########### SKLADS ###########################
 @app.route("/sklads",methods = ['GET','POST'])
 def sklad_list():
